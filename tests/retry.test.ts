@@ -1,4 +1,5 @@
 import { expect } from "chai";
+import { getEventListeners } from "node:events";
 import { retry, AbortError, TimeoutError, backoff } from "../src/index";
 
 describe("retry", function () {
@@ -149,6 +150,93 @@ describe("retry", function () {
       expect((error as Error).message).to.equal("cancelled");
       expect(attempts).to.be.lessThan(100);
     }
+  });
+
+  it("rejects promptly when aborted during backoff sleep", async function () {
+    this.timeout(2000);
+    const controller = new AbortController();
+    const abortReason = new Error("aborted during backoff");
+    let attempts = 0;
+    let listenersDuringSleep = 0;
+
+    try {
+      await retry(
+        async () => {
+          attempts += 1;
+          throw new Error("transient");
+        },
+        {
+          retries: 5,
+          backoff: () => {
+            setTimeout(() => {
+              listenersDuringSleep = getEventListeners(controller.signal, "abort").length;
+              controller.abort(abortReason);
+            }, 10);
+            return 30_000;
+          },
+          unref: true,
+          signal: controller.signal,
+        },
+      );
+      expect.fail("should have thrown");
+    } catch (error) {
+      expect(error).to.equal(abortReason);
+    }
+
+    expect(listenersDuringSleep).to.equal(1);
+    expect(attempts).to.equal(1);
+    expect(getEventListeners(controller.signal, "abort")).to.have.lengthOf(0);
+  });
+
+  it("removes the abort listener after a completed backoff sleep", async () => {
+    const controller = new AbortController();
+    let attempts = 0;
+
+    const result = await retry(
+      async () => {
+        attempts += 1;
+        if (attempts === 2) {
+          expect(getEventListeners(controller.signal, "abort")).to.have.lengthOf(0);
+          return "recovered";
+        }
+        throw new Error("transient");
+      },
+      { retries: 5, backoff: () => 10, signal: controller.signal },
+    );
+
+    expect(result).to.equal("recovered");
+    expect(attempts).to.equal(2);
+  });
+
+  it("rejects with AbortError when onRetry aborts with a non-Error reason", async function () {
+    this.timeout(2000);
+    const controller = new AbortController();
+    let attempts = 0;
+
+    try {
+      await retry(
+        async () => {
+          attempts += 1;
+          throw new Error("transient");
+        },
+        {
+          retries: 5,
+          backoff: () => 30_000,
+          unref: true,
+          signal: controller.signal,
+          onRetry: () => {
+            controller.abort("stop");
+          },
+        },
+      );
+      expect.fail("should have thrown");
+    } catch (error) {
+      expect(error).to.be.instanceOf(AbortError);
+      expect((error as Error).message).to.equal("The operation was aborted");
+    }
+
+    expect(attempts).to.equal(1);
+    expect(getEventListeners(controller.signal, "abort")).to.have.lengthOf(0);
   });
 
   it("enforces per-attempt timeout", async () => {

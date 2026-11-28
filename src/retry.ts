@@ -59,7 +59,7 @@ async function waitBeforeRetry(
   config: ResolvedOptions,
 ): Promise<void> {
   await config.onRetry?.(error, attempt);
-  await sleep(config.backoff(attempt), config.unref);
+  await sleep(config.backoff(attempt), config.unref, config.signal);
 }
 
 function throwIfAborted(signal: AbortSignal | undefined): void {
@@ -79,11 +79,25 @@ function throwIfTotalTimeoutExceeded(totalTimeout: number | undefined, startTime
   }
 }
 
-function sleep(ms: number, unref: boolean): Promise<void> {
-  return new Promise((resolve) => {
-    const timer = setTimeout(resolve, ms);
+async function sleep(ms: number, unref: boolean, signal: AbortSignal | undefined): Promise<void> {
+  throwIfAborted(signal);
+  return new Promise<void>((resolve, reject) => {
+    const cleanup = (): void => {
+      clearTimeout(timer);
+      signal?.removeEventListener("abort", onAbort);
+    };
+    const onTimeout = (): void => {
+      cleanup();
+      resolve();
+    };
+    const onAbort = (): void => {
+      cleanup();
+      reject(abortReasonToError(signal?.reason));
+    };
+    const timer = setTimeout(onTimeout, ms);
     if (unref) {
       timer.unref();
     }
+    signal?.addEventListener("abort", onAbort, { once: true });
   });
 }
