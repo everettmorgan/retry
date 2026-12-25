@@ -1,16 +1,15 @@
-# ejmorgan-retry (1.x)
+# ejmorgan-retry (1.x legacy line)
 
-A simple and lightweight package to retry various execution contexts. Zero dependencies.
+> [!NOTE]
+> This is the legacy `1.x` line (`ejmorgan-retry@legacy`), preserving backward compatibility with
+> `1.0.6` and `1.1.0`. The redesigned `v3.0.0` async API lives on the `main` branch.
 
-> **Looking for the modern API?** Version 2.x replaced this class with a declarative
-> `retry()` function (backoff strategies, AbortSignal, timeouts). This `1.x` branch maintains
-> the original `Retry` class with no breaking changes. Install the latest major with
-> `npm install ejmorgan-retry`.
+A simple and lightweight package to retry various execution contexts. Zero runtime dependencies.
 
 ## Installation
 
 ```bash
-npm install ejmorgan-retry@1
+npm install ejmorgan-retry@legacy
 ```
 
 ## Usage
@@ -31,72 +30,35 @@ retry
   .catch((err) => console.error(err));
 ```
 
-### HTTP Request
+### Optional `unref` timer option (1.2.0+)
 
 ```javascript
-const https = require("https");
-const { Retry } = require("ejmorgan-retry");
-
-const retry = new Retry((resolve, reject, retry) => {
-  const req = https.request({/* opts */}, (res) => {
-    let data = "";
-
-    res.on("data", (d) => (data += d));
-    res.on("error", (e) => reject(e));
-
-    res.on("end", () => {
-      if (res.statusCode >= 200 && res.statusCode < 400) {
-        resolve(res);
-      } else if (retry.attempts < 5) {
-        // You MUST resolve() with the reschedule() promise —
-        // `return` or `reject` exits the Retry immediately.
-        resolve(retry.reschedule(2000));
-      } else {
-        reject("ERR");
-      }
-    });
-  });
-
-  req.end();
-});
-
-retry
-  .schedule()
-  .then((res) => console.log(res))
-  .catch((err) => console.error(err));
+const retry = new Retry(context, { unref: true });
 ```
 
 ## API
 
-### `new Retry(context)`
+### `new Retry<T = unknown>(context, options?)`
 
-`context(resolve, reject, $this)` — the function to (re)execute.
+- `context(resolve, reject, $this)` — Synchronous or async function executed on each attempt. Sync
+  throws and returned promise rejections are caught and reject the active run cleanly.
+- `options.unref` — Optional boolean. When `true`, internal timers call `.unref?.()` so they do not
+  keep the Node.js event loop alive.
 
-- `resolve(value)` — settle the retry successfully. Resolve with `$this.reschedule(ms)` to try again.
-- `reject(error)` — settle the retry as failed.
-- `$this` — the `Retry` instance itself.
-
-### Instance members
-
-| Member            | Type                                                                          | Description                                                                    |
-| ----------------- | ----------------------------------------------------------------------------- | ------------------------------------------------------------------------------ |
-| `schedule(time?)` | `(time?: number) => Promise<unknown>`                                         | Run the context in `time` ms (default `0`). Idempotent while a run is pending. |
-| `reschedule(ms)`  | `(ms: number) => Promise<unknown>`                                            | Cancel the pending run and schedule a new one.                                 |
-| `stop()`          | `() => void`                                                                  | Cancel the pending run.                                                        |
-| `attempts`        | `number` (read-only)                                                          | Times the context has settled (resolve or reject).                             |
-| `status`          | `"idle" \| "scheduled" \| "retrying" \| "completed" \| "failed" \| "stopped"` | Current lifecycle state.                                                       |
-| `created`         | `number` (read-only)                                                          | `Date.now()` at construction.                                                  |
-| `uuid`            | `string` (read-only)                                                          | Unique id (UUID v4).                                                           |
-| `max_attempts`    | `number \| undefined`                                                         | Not enforced internally; kept for 1.0.x compatibility.                         |
-
-## Changes since 1.0.6
-
-No API changes. Internals were refactored, dependencies were dropped (now zero), and the
-internal console logging was removed. See [CHANGELOG.md](CHANGELOG.md).
+| Member            | Type                                                                          | Notes                                                                   |
+| ----------------- | ----------------------------------------------------------------------------- | ----------------------------------------------------------------------- |
+| `schedule(time?)` | `(time?: number) => Promise<T>`                                               | Schedules execution in `time` ms; returns in-flight promise if pending. |
+| `reschedule(ms)`  | `(newTime: number) => Promise<T>`                                             | Validates delay, cancels pending run, and schedules a new run.          |
+| `stop()`          | `() => void`                                                                  | Cancels the scheduled run and invalidates late state transitions.       |
+| `status`          | `"idle" \| "scheduled" \| "retrying" \| "completed" \| "failed" \| "stopped"` | Current lifecycle status (setter ignores unknown values).               |
+| `attempts`        | `number` (read-only)                                                          | Number of settled attempts.                                             |
+| `created`         | `number` (read-only)                                                          | Timestamp (ms) when the instance was created.                           |
+| `uuid`            | `string` (read-only)                                                          | Unique id (UUID v4).                                                    |
+| `max_attempts`    | `number \| undefined`                                                         | Not enforced internally; kept for 1.0.x compatibility.                  |
 
 ## Requirements
 
-Node.js >= 14.17.
+Node.js >= 14.17 (CommonJS build output). Development and tests require Node.js >= 22.
 
 ## License
 

@@ -1,27 +1,31 @@
 # Changelog
 
-## 2.0.0
+## 1.2.0
 
-Complete API redesign. The class-based `Retry` API is replaced by a single async `retry()`
-function. Legacy consumers should stay on the `1.x` line (`npm install ejmorgan-retry@1`),
-which remains maintained on the `1.x` branch.
+First-principles rebuild of the `1.x` `Retry` state machine while preserving full `1.0.6`/`1.1.0`
+API compatibility, string `status` values, CommonJS output, and legacy deep imports.
 
-### Breaking changes
+### Fixed
 
-- Removed the `Retry` class. Use `retry(fn, options)` instead.
-- Added an `exports` map: deep imports (e.g. `ejmorgan-retry/dist/lib/retry`) are no longer
-  supported.
-- Requires Node.js >= 18.
+- Preserved `status === "scheduled"` and single-flight `schedule()` multiplexing across
+  `resolve($this.reschedule(ms))` calls via a generation guard (`activeRunId`).
+- Prevented double settlement and double `attempts` increments when `resolve()` or `reject()` is
+  called more than once within an attempt.
+- Caught synchronous throws and returned promise rejections inside `context`, settling the active
+  run as `"failed"` instead of leaking unhandled rejections.
+- Prevented in-flight `resolve()`/`reject()` calls from overwriting `"stopped"` after `stop()`.
+- Validated constructor `context` (`TypeError`) and `schedule()`/`reschedule()` delays
+  (`RangeError`) upfront — invalid `reschedule()` delays no longer stop an active run.
 
 ### Added
 
-- `retry<T>(fn, options)` with `retries`, `backoff`, `signal` (AbortSignal), per-attempt
-  `timeout`, `totalTimeout`, `shouldRetry`, `onRetry`, and `unref` options.
-- `bail(error)` callback to stop retrying immediately.
-- Backoff strategies: `backoff.exponential()` (full jitter, default), `backoff.linear()`,
-  `backoff.constant()`.
-- `AbortError` and `TimeoutError` error classes.
-- Zero runtime dependencies (dropped `uuid` and `dotenv`).
+- Optional `new Retry(context, { unref })` option to unref internal timers.
+- Generic `Retry<T = unknown>` typing.
+
+### Changed
+
+- Migrated dev tooling from Yarn/Mocha/nyc to `npm`, built-in `node:test` + native V8 coverage,
+  ESLint 9, Prettier, and TypeScript 5.9 (`erasableSyntaxOnly`, `rewriteRelativeImportExtensions`).
 
 ## 1.1.0
 

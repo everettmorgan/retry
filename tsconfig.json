@@ -3,21 +3,24 @@
   "exclude": ["node_modules", "dist", "tests"],
   "compilerOptions": {
     "outDir": "dist",
+    "rootDir": "src",
     "target": "ES2020",
     "module": "CommonJS",
+    "moduleResolution": "Node10",
     "declaration": true,
     "declarationMap": true,
+    "sourceMap": true,
     "strict": true,
     "skipLibCheck": true,
     "alwaysStrict": true,
     "esModuleInterop": true,
     "forceConsistentCasingInFileNames": true,
-    "moduleResolution": "node",
+    "erasableSyntaxOnly": true,
+    "rewriteRelativeImportExtensions": true,
     "noImplicitAny": true,
     "noImplicitReturns": false,
     "noUnusedLocals": true,
     "noImplicitThis": true,
-    "noFallthroughCasesInSwitch": true,
-    "sourceMap": true
+    "noFallthroughCasesInSwitch": true
   }
 }

@@ -1,4 +1,11 @@
-const STATUS_NAMES = ["idle", "scheduled", "retrying", "completed", "failed", "stopped"] as const;
+export const STATUS_NAMES = [
+  "idle",
+  "scheduled",
+  "retrying",
+  "completed",
+  "failed",
+  "stopped",
+] as const;
 
 export type RetryStatusName = (typeof STATUS_NAMES)[number];
 
