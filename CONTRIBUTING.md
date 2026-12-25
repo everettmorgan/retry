@@ -48,9 +48,10 @@ npm run test:exports # use npm run test:smoke on 1.x
 2. Merge the PR after checks pass.
 3. Publish a GitHub Release tagged `vX.Y.Z` targeting `main` or `1.x`.
    - Mark `1.x` releases as not-Latest.
-4. `.github/workflows/publish.yml` runs the checks and publishes to npm via OIDC Trusted Publishing
-   with automatic provenance:
-   - `1.x` releases publish to the `legacy` dist-tag.
-   - `3.x` releases publish to the `latest` dist-tag.
+4. `.github/workflows/publish.yml` runs the checks and calls `npm stage publish` via OIDC Trusted
+   Publishing with automatic provenance:
+   - `1.x` releases stage for the `legacy` dist-tag.
+   - `3.x` releases stage for the `latest` dist-tag.
+5. Approve the staged release with 2FA on npmjs.com or with `npm stage approve <id>`.
 
 Release tags (`v*`) are protected against deletion and force-pushes.

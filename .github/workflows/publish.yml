@@ -24,7 +24,10 @@ jobs:
           node-version: "24" # ships npm >= 11.5.1 required for OIDC Trusted Publishing
           registry-url: "https://registry.npmjs.org"
           package-manager-cache: false
-      - run: node -v && npm -v
+      - name: Ensure npm supports staged publishing
+        run: |
+          node -v && npm -v
+          npm stage --help >/dev/null 2>&1 || npm install -g npm@11
       - run: npm ci
       - name: Verify release tag matches package.json version
         if: github.event_name == 'release'
@@ -52,11 +55,11 @@ jobs:
           else
             echo "published=false" >> "$GITHUB_OUTPUT"
           fi
-      - name: Publish to npm
+      - name: Stage release on npm
         if: steps.registry.outputs.published == 'false'
         run: |
           MAJOR=$(node -p "require('./package.json').version.split('.')[0]")
           # "v1" is rejected by npm (dist-tags must not parse as a semver range)
           if [ "$MAJOR" = "1" ]; then DIST_TAG="legacy"; else DIST_TAG="latest"; fi
-          echo "Publishing with dist-tag: $DIST_TAG"
-          npm publish --access public --tag "$DIST_TAG"
+          echo "Staging release with dist-tag: $DIST_TAG"
+          npm stage publish --access public --tag "$DIST_TAG"
