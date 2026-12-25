@@ -1,3 +1,3 @@
-export { Retry } from "./retry";
-export type { RetryContext } from "./retry";
-export type { RetryStatusName } from "./status";
+export { Retry } from "./retry.ts";
+export type { RetryContext, RetryOptions } from "./retry.ts";
+export type { RetryStatusName } from "./status.ts";

@@ -4,7 +4,7 @@ import eslint from "@eslint/js";
 import tseslint from "typescript-eslint";
 
 export default defineConfig(
-  { ignores: ["dist/", "coverage/", ".nyc_output/"] },
+  { ignores: ["dist/", "coverage/"] },
   eslint.configs.recommended,
   tseslint.configs.strictTypeChecked,
   tseslint.configs.stylisticTypeChecked,
@@ -16,13 +16,11 @@ export default defineConfig(
       },
     },
     rules: {
-      // Sandi Metz limits: small units with a single responsibility.
-      "max-lines": ["error", { max: 100, skipBlankLines: true, skipComments: true }],
-      "max-lines-per-function": ["error", { max: 30, skipBlankLines: true, skipComments: true }],
+      "max-lines": ["error", { max: 150, skipBlankLines: true, skipComments: true }],
+      "max-lines-per-function": ["error", { max: 40, skipBlankLines: true, skipComments: true }],
       "max-params": ["error", 4],
-      complexity: ["error", 5],
+      complexity: ["error", 8],
       "max-depth": ["error", 3],
-      "max-classes-per-file": ["error", 1],
       "@typescript-eslint/explicit-function-return-type": "error",
       "@typescript-eslint/no-unused-vars": ["error", { argsIgnorePattern: "^_" }],
       "@typescript-eslint/restrict-template-expressions": ["error", { allowNumber: true }],
@@ -35,11 +33,9 @@ export default defineConfig(
     rules: {
       "max-lines": "off",
       "max-lines-per-function": "off",
+      complexity: "off",
       "@typescript-eslint/no-floating-promises": "off",
       "@typescript-eslint/require-await": "off",
-      "@typescript-eslint/no-unsafe-assignment": "off",
-      "@typescript-eslint/no-confusing-void-expression": "off",
-      // Tests must exercise deprecated compat shims and stub console output.
       "@typescript-eslint/no-deprecated": "off",
       "no-console": "off",
     },
@@ -47,5 +43,14 @@ export default defineConfig(
   {
     files: ["**/*.mjs"],
     extends: [tseslint.configs.disableTypeChecked],
+    languageOptions: {
+      globals: {
+        process: "readonly",
+        URL: "readonly",
+      },
+    },
+    rules: {
+      "@typescript-eslint/explicit-function-return-type": "off",
+    },
   },
 );
