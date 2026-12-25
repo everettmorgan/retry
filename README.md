@@ -4,6 +4,49 @@ Zero-dependency async retry with composed `AbortSignal`s, hard `totalTimeout` de
 error-aware backoff strategies, jitter modes, HTTP `Retry-After` parsing, and dual ESM/CJS
 exports.
 
+## Why `ejmorgan-retry`?
+
+Most retry helpers handle the happy path well enough, then quietly leak timers, ignore deadlines
+during slow calls or long sleeps, or fail to cancel underlying I/O when an attempt times out.
+`ejmorgan-retry` stays a small, focused primitive while getting the hard semantics right:
+
+- **Composed end-to-end cancellation** — Every attempt receives a single `signal` combining the
+  caller's `signal`, per-attempt `timeout`, and overall `totalTimeout`. Pass it straight into
+  `fetch()` or DB drivers so timed-out or aborted calls stop immediately instead of leaking zombie
+  I/O. External aborts interrupt running attempts even without `timeout`, late rejections are
+  suppressed (zero `UnhandledPromiseRejection`), and every timer and abort listener is cleaned up.
+- **Hard monotonic `totalTimeout` deadline** — Uses `performance.now()` to bound the entire retry
+  sequence across attempts and sleeps. Slow attempts are interrupted on deadline, and if the next
+  backoff delay would exceed the remaining budget, `retry()` fails fast before sleeping with the
+  last attempt error attached as `TimeoutError.cause`.
+- **Production backoff & `Retry-After` out of the box** — Named jitter modes (`"full"`, `"equal"`,
+  `"decorrelated"`, `"none"`), error- and history-aware `BackoffStrategy`
+  (`{ attempt, error, previousDelayMs, retriesLeft }`), and built-in `backoff.retryAfter()`
+  supporting HTTP `Retry-After` (`delay-seconds` and HTTP-date), `Date`, or numeric ms with a
+  `maxDelay` cap.
+- **Collision-free error semantics** — External aborts reject with `signal.reason` verbatim.
+  `ctx.bail(value)` uses an unexported internal sentinel (never collides with
+  `DOMException("AbortError")`), `UnretriableError` stops retries from any call depth without
+  threading `bail`, and `TimeoutError` separates retriable `kind: "attempt"` from terminal
+  `kind: "total"`.
+- **Zero dependencies, dual ESM + CJS, runtime-portable** — Zero runtime dependencies and no
+  Node-only imports in `src/` (works in Node.js >= 22, Deno, Bun, Cloudflare Workers, and browsers,
+  with safe `unref?.()` on both attempt and backoff timers), shipped as both ESM and CJS with `.d.ts`
+  declarations for each.
+
+| Feature                            | `ejmorgan-retry` v3                                      | `p-retry` v9             | `async-retry` v1        | `cockatiel` v4             |
+| ---------------------------------- | -------------------------------------------------------- | ------------------------ | ----------------------- | -------------------------- |
+| Runtime dependencies               | `0`                                                      | `1` (`is-network-error`) | `1` (`retry`)           | `0`                        |
+| Module format                      | Dual ESM + CJS                                           | ESM-only                 | CJS-only                | ESM-only                   |
+| Composed per-attempt `AbortSignal` | Yes                                                      | Caller signal only       | No                      | Via `wrap(retry, timeout)` |
+| Per-attempt + hard `totalTimeout`  | Yes (fails fast before sleep)                            | `maxRetryTime` only      | No                      | Separate timeout policy    |
+| Jitter modes + `Retry-After`       | `full`, `equal`, `decorrelated`, `none` + `retryAfter()` | `randomize` boolean      | `randomize` boolean     | Decorrelated / custom      |
+| Scope                              | Focused retry primitive                                  | Focused retry primitive  | Focused retry primitive | Full resilience suite      |
+
+Need circuit breakers, bulkheads, or hedging policies? Use `cockatiel`. Want a small,
+zero-dependency retry primitive with composed cancellation, hard deadlines, `Retry-After`, and dual
+ESM/CJS support? That's what `ejmorgan-retry` is built for.
+
 ## Installation
 
 ```bash
