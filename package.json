@@ -24,7 +24,14 @@
   ],
   "license": "MIT",
   "description": "Zero-dependency async retry with composed AbortSignals, hard total deadlines, error-aware backoff, jitter modes, and dual ESM/CJS exports.",
-  "repository": "git@github.com:everettmorgan/retry.git",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/everettmorgan/retry.git"
+  },
+  "homepage": "https://github.com/everettmorgan/retry#readme",
+  "bugs": {
+    "url": "https://github.com/everettmorgan/retry/issues"
+  },
   "author": "Everett Morgan",
   "engines": {
     "node": ">=22"
