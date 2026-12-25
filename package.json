@@ -9,7 +9,14 @@
   ],
   "license": "MIT",
   "description": "A simple and lightweight package to retry various execution contexts.",
-  "repository": "git@github.com:everettmorgan/retry.git",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/everettmorgan/retry.git"
+  },
+  "homepage": "https://github.com/everettmorgan/retry#readme",
+  "bugs": {
+    "url": "https://github.com/everettmorgan/retry/issues"
+  },
   "author": "Everett Morgan",
   "engines": {
     "node": ">=14.17"

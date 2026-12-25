@@ -3,23 +3,31 @@ name: Publish
 on:
   release:
     types: [published]
+  workflow_dispatch:
 
-permissions:
-  contents: read
-  id-token: write # npm provenance attestation
+permissions: {}
+
+concurrency:
+  group: publish-${{ github.ref }}
+  cancel-in-progress: false
 
 jobs:
   publish:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write # npm OIDC Trusted Publishing + automatic provenance
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
-          node-version: 22.x
-          cache: npm
+          node-version: "24" # ships npm >= 11.5.1 required for OIDC Trusted Publishing
           registry-url: "https://registry.npmjs.org"
+          package-manager-cache: false
+      - run: node -v && npm -v
       - run: npm ci
       - name: Verify release tag matches package.json version
+        if: github.event_name == 'release'
         run: |
           PKG_VERSION=$(node -p "require('./package.json').version")
           TAG_VERSION="${GITHUB_REF_NAME#v}"
@@ -51,6 +59,4 @@ jobs:
           # "v1" is rejected by npm (dist-tags must not parse as a semver range)
           if [ "$MAJOR" = "1" ]; then DIST_TAG="legacy"; else DIST_TAG="latest"; fi
           echo "Publishing with dist-tag: $DIST_TAG"
-          npm publish --provenance --access public --tag "$DIST_TAG"
-        env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+          npm publish --access public --tag "$DIST_TAG"
