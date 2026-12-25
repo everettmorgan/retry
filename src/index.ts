@@ -1,4 +1,18 @@
-export { retry } from "./retry";
-export { AbortError, TimeoutError } from "./errors";
-export * as backoff from "./backoff";
-export type { RetryOptions, RetryableFunction, BackoffStrategy } from "./types";
+export { retry } from "./retry.ts";
+export { TimeoutError, UnretriableError } from "./errors.ts";
+export * as backoff from "./backoff.ts";
+export type {
+  AttemptContext,
+  BackoffContext,
+  BackoffStrategy,
+  ConstantBackoffOptions,
+  ExponentialBackoffOptions,
+  FailureContext,
+  JitterMode,
+  LinearBackoffOptions,
+  RetryAfterOptions,
+  RetryEvent,
+  RetryOptions,
+  RetryableFunction,
+  TimeoutKind,
+} from "./types.ts";
