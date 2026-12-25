@@ -10,6 +10,8 @@ A simple and lightweight package to retry various execution contexts. Zero runti
 
 ```bash
 npm install ejmorgan-retry@legacy
+# or
+npm install ejmorgan-retry@1
 ```
 
 ## Usage
@@ -55,6 +57,11 @@ const retry = new Retry(context, { unref: true });
 | `created`         | `number` (read-only)                                                          | Timestamp (ms) when the instance was created.                           |
 | `uuid`            | `string` (read-only)                                                          | Unique id (UUID v4).                                                    |
 | `max_attempts`    | `number \| undefined`                                                         | Not enforced internally; kept for 1.0.x compatibility.                  |
+
+## Changelog
+
+See [CHANGELOG.md](CHANGELOG.md) for the `v1.2.0` state-machine, error-handling, validation, and
+tooling fixes while keeping `1.0.6`/`1.1.0` compatibility.
 
 ## Requirements
 
