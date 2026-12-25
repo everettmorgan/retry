@@ -10,6 +10,8 @@ exports.
 npm install ejmorgan-retry
 ```
 
+Supports both ESM (`import`) and CommonJS (`require`).
+
 ## Quick Start
 
 ```typescript
@@ -202,7 +204,13 @@ The class-based `Retry` API remains maintained on the `1.x` branch (`ejmorgan-re
 
 ```bash
 npm install ejmorgan-retry@legacy
+# or
+npm install ejmorgan-retry@1
 ```
+
+## Changelog
+
+See [CHANGELOG.md](CHANGELOG.md) for the full release history, including `v3.0.0` and `v1.2.0`.
 
 ## Requirements
 

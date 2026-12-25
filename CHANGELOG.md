@@ -28,7 +28,7 @@ enforcement.
   `totalTimeout`.
 - Hard `totalTimeout` enforcement using monotonic `performance.now()`: interrupts in-flight
   attempts directly and fails fast before sleeping if remaining budget cannot fit the backoff.
-- `UnretriableError` for stopping retries from nested helpers without bypassing `bail()`.
+- `UnretriableError` for stopping retries from nested helpers without threading `bail()`.
 - `backoff.retryAfter(fallback, options)` helper supporting HTTP `Retry-After` headers
   (`delay-seconds` and HTTP-date), `Date` objects, and numeric milliseconds.
 - Decorrelated jitter mode, injected `random` for deterministic testing, and overflow-safe
