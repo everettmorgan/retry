@@ -1,51 +1,47 @@
 # ejmorgan-retry
 
-Zero-dependency async retry with composed `AbortSignal`s, hard `totalTimeout` deadlines,
-error-aware backoff strategies, jitter modes, HTTP `Retry-After` parsing, and dual ESM/CJS
-exports.
+Async retry for JavaScript and TypeScript. Zero dependencies, dual ESM and CJS builds, shared
+`AbortSignal` cancellation, hard deadlines, and `Retry-After` support.
 
 ## Why `ejmorgan-retry`?
 
-Most retry helpers handle the happy path well enough, then quietly leak timers, ignore deadlines
-during slow calls or long sleeps, or fail to cancel underlying I/O when an attempt times out.
-`ejmorgan-retry` stays a small, focused primitive while getting the hard semantics right:
+Many retry helpers work until something goes wrong in production. Then they leak timers, run past
+deadlines during slow calls or long waits, or leave timed-out requests running. `ejmorgan-retry`
+stays small and handles those failure cases cleanly:
 
-- **Composed end-to-end cancellation** — Every attempt receives a single `signal` combining the
-  caller's `signal`, per-attempt `timeout`, and overall `totalTimeout`. Pass it straight into
-  `fetch()` or DB drivers so timed-out or aborted calls stop immediately instead of leaking zombie
-  I/O. External aborts interrupt running attempts even without `timeout`, late rejections are
-  suppressed (zero `UnhandledPromiseRejection`), and every timer and abort listener is cleaned up.
-- **Hard monotonic `totalTimeout` deadline** — Uses `performance.now()` to bound the entire retry
-  sequence across attempts and sleeps. Slow attempts are interrupted on deadline, and if the next
-  backoff delay would exceed the remaining budget, `retry()` fails fast before sleeping with the
-  last attempt error attached as `TimeoutError.cause`.
-- **Production backoff & `Retry-After` out of the box** — Named jitter modes (`"full"`, `"equal"`,
-  `"decorrelated"`, `"none"`), error- and history-aware `BackoffStrategy`
-  (`{ attempt, error, previousDelayMs, retriesLeft }`), and built-in `backoff.retryAfter()`
-  supporting HTTP `Retry-After` (`delay-seconds` and HTTP-date), `Date`, or numeric ms with a
-  `maxDelay` cap.
-- **Collision-free error semantics** — External aborts reject with `signal.reason` verbatim.
-  `ctx.bail(value)` uses an unexported internal sentinel (never collides with
-  `DOMException("AbortError")`), `UnretriableError` stops retries from any call depth without
-  threading `bail`, and `TimeoutError` separates retriable `kind: "attempt"` from terminal
-  `kind: "total"`.
-- **Zero dependencies, dual ESM + CJS, runtime-portable** — Zero runtime dependencies and no
-  Node-only imports in `src/` (works in Node.js >= 22, Deno, Bun, Cloudflare Workers, and browsers,
-  with safe `unref?.()` on both attempt and backoff timers), shipped as both ESM and CJS with `.d.ts`
-  declarations for each.
+- **One signal cancels everything** — Each attempt gets a `signal` that combines your `signal`, the
+  attempt `timeout`, and `totalTimeout`. Pass it to `fetch()` or a database client so a timeout or
+  cancel stops the call at once. Calling your `signal` stops a running attempt even without
+  `timeout`. It ignores late rejections (no `UnhandledPromiseRejection`) and clears every timer and
+  abort listener when done.
+- **Hard deadlines** — A steady clock (`performance.now()`) bounds the whole run, including waits.
+  `retry()` stops slow attempts when `totalTimeout` hits. If the next wait would pass the remaining
+  time, it stops right away without waiting and puts the last error in `TimeoutError.cause`.
+- **Flexible backoff and `Retry-After`** — Pick `"full"`, `"equal"`, `"decorrelated"`, or `"none"`
+  jitter. Write backoff functions that see `{ attempt, error, previousDelayMs, retriesLeft }`. Use
+  `backoff.retryAfter()` to follow HTTP `Retry-After` headers (seconds or date), `Date` objects,
+  or millisecond numbers, capped by `maxDelay`.
+- **Clear errors** — When your `signal` cancels a run, `retry()` rejects with `signal.reason`
+  unchanged. `ctx.bail(value)` uses a private internal marker, so it never clashes with
+  `DOMException("AbortError")`. Throw `UnretriableError` from any helper to stop retries without
+  passing `bail` down. `TimeoutError` marks attempt timeouts as `kind: "attempt"` (retriable) and
+  total timeouts as `kind: "total"` (final).
+- **Zero dependencies, ESM + CJS, any JS runtime** — `src/` has no dependencies and no Node-only
+  imports. It runs in Node.js >= 22, Deno, Bun, Cloudflare Workers, and browsers. With `unref: true`,
+  it calls `unref?.()` on both attempt and wait timers. Ships both ESM and CJS builds with `.d.ts`
+  types for each.
 
-| Feature                            | `ejmorgan-retry` v3                                      | `p-retry` v9             | `async-retry` v1        | `cockatiel` v4             |
-| ---------------------------------- | -------------------------------------------------------- | ------------------------ | ----------------------- | -------------------------- |
-| Runtime dependencies               | `0`                                                      | `1` (`is-network-error`) | `1` (`retry`)           | `0`                        |
-| Module format                      | Dual ESM + CJS                                           | ESM-only                 | CJS-only                | ESM-only                   |
-| Composed per-attempt `AbortSignal` | Yes                                                      | Caller signal only       | No                      | Via `wrap(retry, timeout)` |
-| Per-attempt + hard `totalTimeout`  | Yes (fails fast before sleep)                            | `maxRetryTime` only      | No                      | Separate timeout policy    |
-| Jitter modes + `Retry-After`       | `full`, `equal`, `decorrelated`, `none` + `retryAfter()` | `randomize` boolean      | `randomize` boolean     | Decorrelated / custom      |
-| Scope                              | Focused retry primitive                                  | Focused retry primitive  | Focused retry primitive | Full resilience suite      |
+| Feature                  | `ejmorgan-retry` v3                                      | `p-retry` v9             | `async-retry` v1    | `cockatiel` v4             |
+| ------------------------ | -------------------------------------------------------- | ------------------------ | ------------------- | -------------------------- |
+| Runtime dependencies     | `0`                                                      | `1` (`is-network-error`) | `1` (`retry`)       | `0`                        |
+| Module format            | Dual ESM + CJS                                           | ESM-only                 | CJS-only            | ESM-only                   |
+| Per-attempt signal       | Yes                                                      | Caller signal only       | No                  | Via `wrap(retry, timeout)` |
+| Attempt + total timeouts | Yes (stops before wait)                                  | `maxRetryTime` only      | No                  | Separate timeout policy    |
+| Jitter + `Retry-After`   | `full`, `equal`, `decorrelated`, `none` + `retryAfter()` | `randomize` boolean      | `randomize` boolean | Decorrelated / custom      |
+| Scope                    | Retry only                                               | Retry only               | Retry only          | Full fault-handling suite  |
 
-Need circuit breakers, bulkheads, or hedging policies? Use `cockatiel`. Want a small,
-zero-dependency retry primitive with composed cancellation, hard deadlines, `Retry-After`, and dual
-ESM/CJS support? That's what `ejmorgan-retry` is built for.
+Need circuit breakers, bulkheads, or hedging? Use `cockatiel`. Need only retries with real
+cancellation, hard deadlines, `Retry-After`, and both ESM and CJS? Use `ejmorgan-retry`.
 
 ## Installation
 
@@ -53,7 +49,7 @@ ESM/CJS support? That's what `ejmorgan-retry` is built for.
 npm install ejmorgan-retry
 ```
 
-Supports both ESM (`import`) and CommonJS (`require`).
+Works with both `import` (ESM) and `require` (CommonJS).
 
 ## Quick Start
 
@@ -67,13 +63,12 @@ const data = await retry(async ({ signal }) => {
 });
 ```
 
-Retries 3 times (up to 4 total attempts) with exponential backoff and full jitter by default.
-`signal` combines the caller's `signal`, per-attempt `timeout`, and overall `totalTimeout` so
-in-flight I/O cancels cleanly.
+By default, `retry()` retries 3 times (up to 4 tries total) with exponential backoff and full
+jitter. `signal` combines your `signal`, `timeout`, and `totalTimeout` to cancel running calls.
 
 ## Stopping Early: `bail()` and `UnretriableError`
 
-Use `bail(error)` from the attempt context, or throw `UnretriableError` from any call depth:
+Call `bail(error)` from the attempt context, or throw `UnretriableError` from anywhere inside `fn`:
 
 ```typescript
 import { retry, UnretriableError } from "ejmorgan-retry";
@@ -90,15 +85,15 @@ const data = await retry(
 );
 ```
 
-Both bypass `shouldRetry` and `onRetry`. `bail(value)` rethrows `value` verbatim; `UnretriableError`
-rethrows the error instance as-is.
+Neither calls `shouldRetry` or `onRetry`. `retry()` rethrows the exact value passed to `bail()`,
+and rethrows `UnretriableError` unchanged.
 
 ## Backoff Strategies
 
 ```typescript
 import { retry, backoff } from "ejmorgan-retry";
 
-// Exponential with full, equal, decorrelated, or none jitter (default: full)
+// Exponential with "full", "equal", "decorrelated", or "none" jitter (default: "full")
 await retry(fn, {
   backoff: backoff.exponential({ base: 1000, factor: 2, maxDelay: 30_000, jitter: "decorrelated" }),
 });
@@ -113,12 +108,12 @@ await retry(fn, {
   backoff: backoff.constant(2000, { jitter: "none" }),
 });
 
-// Respect HTTP Retry-After header (seconds, HTTP-date, Date, or numeric ms), with fallback
+// Follow HTTP Retry-After headers (seconds or date), Date objects, or ms numbers
 await retry(fn, {
   backoff: backoff.retryAfter(backoff.exponential(), { maxDelay: 60_000 }),
 });
 
-// Custom error-aware strategy
+// Custom strategy using the error and prior delay
 await retry(fn, {
   backoff: ({ attempt, previousDelayMs, error }) => {
     if (error instanceof RateLimitError) return error.waitMs;
@@ -142,8 +137,8 @@ const data = await retry(
 );
 ```
 
-External aborts interrupt both in-flight attempts (even without `timeout`) and backoff sleeps
-immediately, rejecting with `signal.reason` verbatim.
+Your `signal` stops both running attempts (even without `timeout`) and waits at once. `retry()`
+rejects with `signal.reason` unchanged.
 
 ## Timeouts
 
@@ -152,8 +147,8 @@ import { retry, TimeoutError } from "ejmorgan-retry";
 
 try {
   await retry(fn, {
-    timeout: 5_000, // per-attempt timeout (retriable; TimeoutError.kind === "attempt")
-    totalTimeout: 60_000, // hard deadline across attempts + sleeps (terminal; kind === "total")
+    timeout: 5_000, // per-attempt limit (retriable; TimeoutError.kind === "attempt")
+    totalTimeout: 60_000, // hard limit across attempts and waits (final; kind === "total")
     retries: 10,
   });
 } catch (error) {
@@ -163,9 +158,8 @@ try {
 }
 ```
 
-Uses a monotonic clock (`performance.now()`). If the next backoff delay would meet or exceed the
-remaining `totalTimeout` budget, `retry()` fails fast before sleeping with the last attempt error
-attached as `error.cause`.
+Uses a steady clock (`performance.now()`). If the next wait would meet or pass the remaining
+`totalTimeout`, `retry()` stops right away and puts the last attempt error in `error.cause`.
 
 ## Hooks: `shouldRetry` and `onRetry`
 
@@ -191,27 +185,27 @@ await retry(fn, {
 
 **`fn(context)`** receives `AttemptContext`:
 
-| Property      | Type                        | Description                                                      |
-| ------------- | --------------------------- | ---------------------------------------------------------------- |
-| `attempt`     | `number`                    | Current attempt number (1-indexed).                              |
-| `retriesLeft` | `number`                    | Retries remaining after this attempt (`Infinity` if unbounded).  |
-| `signal`      | `AbortSignal`               | Composed signal combining caller `signal`, `timeout`, total cap. |
-| `elapsedMs`   | `number`                    | Monotonic ms elapsed since `retry()` began.                      |
-| `remainingMs` | `number \| undefined`       | Remaining `totalTimeout` budget in ms, if configured.            |
-| `bail(error)` | `(error: unknown) => never` | Immediately abort retries and rethrow `error` verbatim.          |
+| Property      | Type                        | Description                                                    |
+| ------------- | --------------------------- | -------------------------------------------------------------- |
+| `attempt`     | `number`                    | Current attempt number (starts at 1).                          |
+| `retriesLeft` | `number`                    | Retries left after this attempt (`Infinity` if unlimited).     |
+| `signal`      | `AbortSignal`               | Signal combining your `signal`, `timeout`, and `totalTimeout`. |
+| `elapsedMs`   | `number`                    | Steady-clock ms since `retry()` started.                       |
+| `remainingMs` | `number \| undefined`       | Remaining `totalTimeout` budget in ms, if set.                 |
+| `bail(error)` | `(error: unknown) => never` | Stops retrying at once and rethrows `error` unchanged.         |
 
 **`options`** (`RetryOptions`):
 
 | Option         | Type                                                   | Default         | Description                             |
 | -------------- | ------------------------------------------------------ | --------------- | --------------------------------------- |
 | `retries`      | `number`                                               | `3`             | Non-negative integer or `Infinity`.     |
-| `backoff`      | `BackoffStrategy`                                      | `exponential()` | Error-aware delay strategy function.    |
-| `signal`       | `AbortSignal`                                          | —               | Caller cancellation signal.             |
-| `timeout`      | `number`                                               | —               | Per-attempt timeout in ms (finite > 0). |
-| `totalTimeout` | `number`                                               | —               | Hard total deadline in ms (finite > 0). |
+| `backoff`      | `BackoffStrategy`                                      | `exponential()` | Function that returns the next wait ms. |
+| `signal`       | `AbortSignal`                                          | —               | Your cancellation signal.               |
+| `timeout`      | `number`                                               | —               | Per-attempt limit in ms (finite > 0).   |
+| `totalTimeout` | `number`                                               | —               | Hard total limit in ms (finite > 0).    |
 | `shouldRetry`  | `(ctx: FailureContext) => boolean \| Promise<boolean>` | —               | Return `false` to stop retrying.        |
-| `onRetry`      | `(event: RetryEvent) => void \| Promise<void>`         | —               | Called before sleeping with `delayMs`.  |
-| `unref`        | `boolean`                                              | `false`         | Unref attempt and backoff timers.       |
+| `onRetry`      | `(event: RetryEvent) => void \| Promise<void>`         | —               | Runs before each wait with `delayMs`.   |
+| `unref`        | `boolean`                                              | `false`         | Calls `unref?.()` on all timers.        |
 
 ### Backoff Helpers (`backoff.*`)
 
@@ -222,28 +216,28 @@ await retry(fn, {
 - `backoff.constant(delayMs, { jitter = "none", random = Math.random })`
   — `jitter`: `"full" | "equal" | "none"`.
 - `backoff.retryAfter(fallback, { extract?, maxDelay?, now = Date.now })`
-  — Parses `error.retryAfter`, `error.headers`, or `error.response.headers`.
+  — Reads `error.retryAfter`, `error.headers`, or `error.response.headers`.
 
 ### Error Classes
 
 - `TimeoutError` — `kind: "attempt" | "total"`, `timeoutMs`, `attempt`, `elapsedMs`, optional `cause`.
-- `UnretriableError` — Standard `Error` subclass that terminates retries immediately.
+- `UnretriableError` — `Error` subclass that stops retries at once.
 
 ## Migrating from v2.0.0 to v3.0.0
 
 - **`fn(bail, attempt)` -> `fn({ bail, attempt, retriesLeft, signal, elapsedMs, remainingMs })`**
-  — Pass `signal` directly to `fetch` or abortable APIs.
+  — Pass `signal` to `fetch` or other abortable APIs.
 - **`backoff(attempt)` -> `backoff({ attempt, error, previousDelayMs, retriesLeft })`**
-  — `jitter` changed from `boolean` to `"full" | "equal" | "decorrelated" | "none"`.
+  — `jitter` takes `"full" | "equal" | "decorrelated" | "none"` instead of a boolean.
 - **`shouldRetry(error)` -> `shouldRetry({ error, attempt, retriesLeft, elapsedMs, remainingMs, signal })`**.
 - **`onRetry(error, attempt)` -> `onRetry({ error, attempt, retriesLeft, elapsedMs, remainingMs, signal, delayMs })`**.
-- **Removed `AbortError`** — External aborts reject with `signal.reason` verbatim; `bail(err)` uses
-  an internal sentinel and rethrows `err` verbatim; use `UnretriableError` for thrown permanent errors.
-- **Requires Node.js >= 22** and ships dual ESM + CJS exports.
+- **Removed `AbortError`** — Cancels reject with `signal.reason` unchanged. `bail(err)` uses a
+  private marker and rethrows `err` unchanged. Use `UnretriableError` when throwing a permanent error.
+- **Requires Node.js >= 22** and ships both ESM and CJS builds.
 
 ## Legacy 1.x (`Retry` class)
 
-The class-based `Retry` API remains maintained on the `1.x` branch (`ejmorgan-retry@legacy`):
+The `1.x` branch keeps the class-based `Retry` API (`ejmorgan-retry@legacy`):
 
 ```bash
 npm install ejmorgan-retry@legacy
@@ -253,7 +247,7 @@ npm install ejmorgan-retry@1
 
 ## Changelog
 
-See [CHANGELOG.md](CHANGELOG.md) for the full release history, including `v3.0.0` and `v1.2.0`.
+See [CHANGELOG.md](CHANGELOG.md) for the release history, including `v3.0.0` and `v1.2.0`.
 
 ## Requirements
 
